@@ -1,0 +1,15 @@
+✖ [0/6] Running job computation
+error: LakeProbe: some modules have bad imports
+✖ [3/6] Running LakeProbe.Gone
+error: no such file or directory (error code: 4294967294)
+  file: /private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/LakeProbe/Gone.lean
+✖ [4/6] Running LakeProbe.B
+error: LakeProbe/B.lean: bad import 'LakeProbe.Gone'
+✖ [5/6] Running LakeProbe
+error: LakeProbe.lean: bad import 'LakeProbe.B'
+Some required targets logged failures:
+- job computation
+- LakeProbe.Gone
+- LakeProbe.B
+- LakeProbe
+error: build failed

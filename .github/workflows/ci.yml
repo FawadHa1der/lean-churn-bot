@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 5 * * 4"   # weekly canary vs the latest stable toolchain
+  workflow_dispatch: {}
+
+jobs:
+  unit:
+    name: unit tests (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # 3.9 is the compatibility floor (Apple's system python — sometimes
+        # the only interpreter macOS security policy will run); it uses the
+        # bundled minimal-TOML fallback. 3.11+ is the supported tier.
+        python: ["3.9", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python3 -m unittest discover -s tests -v
+
+  e2e:
+    name: end-to-end (real Lean toolchain)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install elan + a Lean toolchain
+        run: |
+          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.32.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Cache the toolchain-matched REPL binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/churnbot
+          key: churnbot-repl-v4.32.0-${{ runner.os }}
+      - run: python3 -m unittest tests.e2e.test_e2e -v
+      - run: python3 -m unittest tests.e2e.test_e2e_v2 -v
+      - run: python3 -m unittest tests.e2e.test_e2e_v3 -v
+      - name: Full REPL acquisition path (clone → build → protocol)
+        env:
+          CHURNBOT_E2E_ACQUIRE: "1"
+        run: python3 -m unittest tests.e2e.test_e2e_v2.TestFullAcquisition -v
+
+  canary:
+    # Lean's diagnostic text has no stability guarantee; this job runs the
+    # toolchain-agnostic e2e suite against whatever `stable` resolves to,
+    # so an output-format change upstream fails loudly within a week of
+    # shipping instead of rotting silently in the parser.
+    name: format-drift canary (latest stable toolchain)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install elan + the LATEST stable Lean toolchain
+        run: |
+          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain stable
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          lean --version || true
+      - run: python3 -m unittest tests.e2e.test_e2e -v
+
+  demo:
+    name: demo transcript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install elan + a Lean toolchain
+        run: |
+          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.32.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: python3 scripts/demo.py

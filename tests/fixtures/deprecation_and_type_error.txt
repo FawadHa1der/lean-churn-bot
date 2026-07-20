@@ -1,0 +1,15 @@
+✔ [2/5] Built LakeProbe.A (1.1s)
+✖ [3/5] Building LakeProbe.B (115ms)
+trace: .> LEAN_PATH=/private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/.lake/build/lib/lean /Users/fawadhaider/.elan/toolchains/leanprover--lean4---v4.32.0/bin/lean /private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/LakeProbe/B.lean -o /private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/.lake/build/lib/lean/LakeProbe/B.olean -i /private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/.lake/build/lib/lean/LakeProbe/B.ilean -c /private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/.lake/build/ir/LakeProbe/B.c --setup /private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/.lake/build/ir/LakeProbe/B.setup.json --json
+warning: LakeProbe/B.lean:3:19: `oldName` has been deprecated: Use `newName` instead
+error: LakeProbe/B.lean:6:2: Type mismatch
+  fun x => x
+has type
+  Nat → Nat
+of sort `Type` but is expected to have type
+  True
+of sort `Prop`
+error: Lean exited with code 1
+Some required targets logged failures:
+- LakeProbe.B
+error: build failed

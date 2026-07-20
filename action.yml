@@ -1,0 +1,151 @@
+name: "churnbot"
+description: >-
+  Bump a Lean dependency (mathlib by default), auto-repair the fallout using
+  only compiler-evidenced fixes, and open a reviewable pull request with a
+  full report. Never inserts `sorry`; never claims success unless
+  `lake build` is green.
+author: "churnbot contributors"
+branding:
+  icon: "tool"
+  color: "blue"
+
+inputs:
+  dependency:
+    description: "Lake dependency to bump"
+    default: "mathlib"
+  mode:
+    description: >-
+      Fixer set: conservative (deprecations only), standard (adds simp-list
+      maintenance and simp?-driven re-squeezing), or aggressive (also
+      recovers deleted term proofs via exact? library search — opt in
+      deliberately).
+    default: "standard"
+  engine:
+    description: >-
+      Suggestion engine for the re-squeeze/recovery fixers: auto (REPL when
+      acquirable, else one-shot elaboration), repl, or oneshot.
+    default: "auto"
+  cache-command:
+    description: >-
+      Command to fetch build caches after the bump. "auto" means
+      `lake exe cache get` when the dependency is mathlib, nothing otherwise;
+      "none" disables caching entirely.
+    default: "auto"
+  pr-branch:
+    description: "Branch to push repairs to"
+    default: "churnbot/dependency-bump"
+  base-branch:
+    description: "PR base branch (defaults to the repository default branch)"
+    default: ""
+  labels:
+    description: "Comma-separated labels for the PR"
+    default: "churnbot"
+  token:
+    description: "GitHub token used to push and open the PR"
+    default: ${{ github.token }}
+  install-elan:
+    description: "Install elan (set to 'false' if your workflow already did)"
+    default: "true"
+  dry-run:
+    description: "Report only; do not push or open a PR"
+    default: "false"
+
+outputs:
+  green:
+    description: "'true' if the build was green after repair"
+    value: ${{ steps.churnbot.outputs.green }}
+  report-path:
+    description: "Path to the generated markdown report"
+    value: ${{ steps.churnbot.outputs.report }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install elan
+      if: inputs.install-elan == 'true'
+      shell: bash
+      run: |
+        curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+    - name: Run churnbot
+      id: churnbot
+      shell: bash
+      env:
+        CHURNBOT_DEPENDENCY: ${{ inputs.dependency }}
+        CHURNBOT_MODE: ${{ inputs.mode }}
+        CHURNBOT_ENGINE: ${{ inputs.engine }}
+        CHURNBOT_CACHE_COMMAND: ${{ inputs.cache-command }}
+      run: |
+        set -uo pipefail
+        report="$RUNNER_TEMP/churnbot-report.md"
+        args=(run --dependency "$CHURNBOT_DEPENDENCY" --mode "$CHURNBOT_MODE" \
+              --engine "$CHURNBOT_ENGINE" --out "$report" --no-color)
+        case "$CHURNBOT_CACHE_COMMAND" in
+          auto) ;;
+          none) args+=(--cache-command "") ;;
+          *)    args+=(--cache-command "$CHURNBOT_CACHE_COMMAND") ;;
+        esac
+        python3 -m churnbot "${args[@]}" --dir "$GITHUB_WORKSPACE" \
+          || status=$?
+        status=${status:-0}
+        if [ "$status" -ge 2 ]; then
+          echo "churnbot exited with a configuration/environment error ($status)"
+          exit "$status"
+        fi
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        if [ "$status" -eq 0 ]; then
+          echo "green=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "green=false" >> "$GITHUB_OUTPUT"
+        fi
+        # surface the full report on the Actions run page
+        if [ -f "$report" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+        fi
+      working-directory: ${{ github.action_path }}
+
+    - name: Open or update the pull request
+      if: inputs.dry-run != 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR_BRANCH: ${{ inputs.pr-branch }}
+        BASE_BRANCH: ${{ inputs.base-branch }}
+        LABELS: ${{ inputs.labels }}
+        DEPENDENCY: ${{ inputs.dependency }}
+        GREEN: ${{ steps.churnbot.outputs.green }}
+        REPORT: ${{ steps.churnbot.outputs.report }}
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_WORKSPACE"
+        if git diff --quiet && git diff --cached --quiet; then
+          echo "No changes to propose — dependency already up to date and green."
+          exit 0
+        fi
+        git config user.name  "churnbot"
+        git config user.email "churnbot@users.noreply.github.com"
+        git checkout -B "$PR_BRANCH"
+
+        # Two commits: the bump itself, then the repairs — reviewable apart.
+        git add lake-manifest.json lean-toolchain 2>/dev/null || true
+        if ! git diff --cached --quiet; then
+          git commit -m "chore: bump $DEPENDENCY"
+        fi
+        git add -A
+        if ! git diff --cached --quiet; then
+          git commit -m "fix: churnbot repairs after $DEPENDENCY bump"
+        fi
+        git push -f origin "$PR_BRANCH"
+
+        state="build green ✅"
+        [ "$GREEN" = "true" ] || state="needs human attention 🔴"
+        title="chore: bump $DEPENDENCY ($state)"
+        base_flag=()
+        [ -n "$BASE_BRANCH" ] && base_flag=(--base "$BASE_BRANCH")
+        if gh pr view "$PR_BRANCH" --json number >/dev/null 2>&1; then
+          gh pr edit "$PR_BRANCH" --title "$title" --body-file "$REPORT"
+        else
+          gh pr create --head "$PR_BRANCH" "${base_flag[@]}" \
+            --title "$title" --body-file "$REPORT" --label "$LABELS"
+        fi

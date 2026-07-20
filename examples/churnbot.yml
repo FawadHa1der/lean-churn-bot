@@ -1,0 +1,45 @@
+# Drop this file into .github/workflows/churnbot.yml of any Lean project
+# that depends on mathlib (FLT, PhysLean, your own project, …).
+#
+# Every Monday it bumps mathlib, repairs what the compiler can prove needs
+# repairing, and opens a PR — green if possible, honestly red if not.
+
+name: churnbot weekly mathlib bump
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"     # Mondays 06:00 UTC
+  workflow_dispatch: {}      # …and on demand
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # v2 suggestion engine: cache the toolchain-matched REPL binary so
+      # only the very first run pays the clone+build (~minutes). The key
+      # includes lean-toolchain, so a toolchain bump rebuilds it once.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/churnbot
+          key: churnbot-repl-${{ runner.os }}-${{ hashFiles('lean-toolchain') }}
+          restore-keys: churnbot-repl-${{ runner.os }}-
+
+      # Pin to a tag/commit of churnbot once it is published; @main while young.
+      - uses: your-org/lean-churn-bot@main
+        with:
+          dependency: mathlib
+          mode: standard              # conservative | standard | aggressive
+          engine: auto                # REPL when available, else one-shot probes
+          pr-branch: churnbot/mathlib-bump
+          labels: churnbot,dependencies
+          # token: ${{ secrets.CHURNBOT_PAT }}
+          # ^ optional. With the default GITHUB_TOKEN, GitHub deliberately
+          #   does NOT run your CI workflows on the PR churnbot opens.
+          #   Supply a PAT or GitHub App token if you want the bump PR to be
+          #   CI-checked automatically (recommended).

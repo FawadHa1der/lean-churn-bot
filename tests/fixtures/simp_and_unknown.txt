@@ -1,0 +1,23 @@
+✖ [3/5] Building LakeProbe.B (117ms)
+trace: .> LEAN_PATH=/private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/.lake/build/lib/lean /Users/fawadhaider/.elan/toolchains/leanprover--lean4---v4.32.0/bin/lean /private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/LakeProbe/B.lean -o /private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/.lake/build/lib/lean/LakeProbe/B.olean -i /private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/.lake/build/lib/lean/LakeProbe/B.ilean -c /private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/.lake/build/ir/LakeProbe/B.c --setup /private/tmp/claude-501/-Users-fawadhaider-code-lean-contribution-ideas-fable/f6080dd6-c108-417d-8b7a-9bb5bcb74bc0/scratchpad/leanprobe/lakeprobe/.lake/build/ir/LakeProbe/B.setup.json --json
+error: LakeProbe/B.lean:3:19: Unknown identifier `unknownThing`
+error: LakeProbe/B.lean:5:47: Unknown identifier `gonzoLemma`
+warning: LakeProbe/B.lean:5:33: This simp argument is unused:
+  Nat.add_zero
+
+Hint: Omit it from the simp argument list.
+  simp only [N̵a̵t̵.̵a̵d̵d̵_̵z̵e̵r̵o̵,̵ ̵gonzoLemma]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: LakeProbe/B.lean:7:47: `oldName` has been deprecated: Use `newName` instead
+warning: LakeProbe/B.lean:7:47: This simp argument is unused:
+  oldName
+
+Hint: Omit it from the simp argument list.
+  simp only [̵o̵l̵d̵N̵a̵m̵e̵,̵ ̵N̵a̵t̵.̵a̵d̵d̵_̵z̵e̵r̵o̵]̵[̲N̲a̲t̲.̲a̲d̲d̲_̲z̲e̲r̲o̲]̲
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+error: Lean exited with code 1
+Some required targets logged failures:
+- LakeProbe.B
+error: build failed

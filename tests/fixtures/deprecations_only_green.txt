@@ -1,0 +1,5 @@
+⚠ [3/5] Built LakeProbe.B (120ms)
+warning: LakeProbe/B.lean:4:47: `oldName` has been deprecated: Use `newName` instead
+warning: LakeProbe/B.lean:7:21: `oldName` has been deprecated: Use `newName` instead
+✔ [4/5] Built LakeProbe (114ms)
+Build completed successfully (5 jobs).
