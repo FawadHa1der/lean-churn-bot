@@ -14,7 +14,7 @@ from .repair import RepairOutcome
 
 DISCLOSURE = (
     "*This pull request was prepared automatically by "
-    "[churnbot](https://github.com/leanprover-community/mathlib4/issues/24212) "
+    "[churnbot](https://github.com/FawadHa1der/lean-churn-bot) "
     "v{version}. Every edit corresponds to a specific compiler diagnostic or "
     "compiler-produced `Try this:` suggestion, and the final state was "
     "verified by a full `lake build`. No AI model generated any content; "

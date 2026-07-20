@@ -355,7 +355,7 @@ unknown-simp-lemma = false        # per-fixer override
   real project, open an issue with the report — that's the most valuable
   contribution possible right now.
 
-## Anticipated objections, answered up front
+## Q&A
 
 **"A green build isn't the same as the proof I meant."** Correct, and
 churnbot's scope is drawn around that: statements are never altered, proof
@@ -396,22 +396,19 @@ opposite incentive applies: every churnbot report quantifies downstream
 breakage and names breaking commits, making churn *visible* — data that
 today evaporates into maintainers' private mornings.
 
-## Why the community can trust this (acceptance criteria)
+## Acceptance criteria
 
 Design choices mapped to observed Lean-community norms:
 
-1. **Compiler-evidenced edits only** — same philosophy as the
-   `linter.unusedSimpArgs` hints and `update_deprecations`-style prototypes
-   discussed in [mathlib4#24212](https://github.com/leanprover-community/mathlib4/issues/24212).
-2. **No AI-generated content** — PRs disclose churnbot authorship in the
+1. **No AI-generated content** — PRs disclose churnbot authorship in the
    body; compliant with mathlib's AI contribution policy by construction
    (there is nothing generative to disclose).
-3. **Two-commit PRs** (bump, then repairs) so reviewers can see the
+2. **Two-commit PRs** (bump, then repairs) so reviewers can see the
    mechanical diff in isolation.
-4. **Zero dependencies, stdlib Python** — reviewable in one sitting;
+3. **Zero dependencies, stdlib Python** — reviewable in one sitting;
    the same choice queueboard and other community CI tooling made.
-5. **Apache-2.0**, matching mathlib.
-6. **Everything reproducible** — the demo and e2e suite run on any machine
+4. **Apache-2.0**, matching mathlib.
+5. **Everything reproducible** — the demo and e2e suite run on any machine
    with elan in about a minute, no mathlib download, no network beyond the
    toolchain.
 

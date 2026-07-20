@@ -6,7 +6,7 @@ from pathlib import Path
 
 CONFIG_TEMPLATE = """\
 # churnbot configuration — every key is optional; these are the defaults.
-# Docs: https://github.com/leanprover-community/mathlib4/issues/24212 (context)
+# Docs: https://github.com/FawadHa1der/lean-churn-bot (context)
 
 [churnbot]
 dependency = "mathlib"
