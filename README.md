@@ -403,6 +403,9 @@ See [docs/design.md](docs/design.md) for the architecture (diagnostic
 parser → fixers → repair loop → report), the empirical output-grammar notes,
 and the reasoning behind each safety rule.
 
+## AI Disclosure
+This bot is developed with help from AI Model (Claude)
+
 ## License
 
 Apache-2.0.
