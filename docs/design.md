@@ -102,22 +102,6 @@ that needs replacing — everything downstream consumes structured
    `lake build` ran afterwards. `RepairOutcome.green` is literally
    `exit_code == 0`.
 
-## Why Python, when the community wants linters in Lean?
-
-The community push (mathlib4#24212) is to rewrite *syntax linters* in Lean —
-tools that inspect Lean syntax trees. churnbot is not a linter: it is CI
-plumbing that orchestrates `lake`, `git`, and `gh`, edits text spans the
-compiler pointed at, and formats PR bodies — the same niche where the
-community already uses Python (queueboard, cache scripts, doc-gen actions).
-Zero-dependency stdlib Python keeps it reviewable by anyone — and the
-orchestrator must survive the toolchain changing under it mid-bump, which a
-Lean-compiled tool cannot. Note the boundary this buys (see the division of
-labor above): Python performs no Lean reasoning and authors no Lean syntax;
-everything Lean-shaped comes from the toolchain. A Lean-side fixer core
-(with real access to `Syntax`/`Elab`, unlocking multi-line simp lists and
-qualification-preserving renames) remains on the roadmap below; the module
-boundaries were drawn so it can slot in as another suggestion source
-without touching the loop.
 
 ## v2: the suggestion engine
 
