@@ -27,7 +27,8 @@ from .lake import Lake, LakeError
 from .repair import ProgressReporter, RepairOutcome, Round, run_repair
 from .repl import (REPL_GIT_URL, ReplAcquisitionError, ReplEngine,
                    acquire_repl, default_cache_dir, project_toolchain)
-from .report import render_json, render_markdown, render_zulip, summary_line
+from .report import (render_json, render_markdown, render_pr_body,
+                     render_zulip, summary_line)
 
 
 class Style:
@@ -124,6 +125,11 @@ def _build_parser() -> argparse.ArgumentParser:
                              "it is applied")
         sp.add_argument("--zulip-out", type=Path, metavar="FILE",
                         help="also write a paste-ready Zulip summary to FILE")
+        sp.add_argument("--pr-body", type=Path, metavar="FILE",
+                        help="also write a GitHub-safe report to FILE, "
+                             "guaranteed under the 64K PR-body limit "
+                             "(diffs/lists degrade gracefully; --out keeps "
+                             "the full version)")
     run_p.add_argument("--blame", action="store_true",
                        help="if the build is still red after repair, bisect "
                             "the bumped range and name the first upstream "
@@ -306,6 +312,11 @@ def _finish(root: Path, outcome: RepairOutcome, bump_info: dict | None,
     if args.out:
         args.out.write_text(md, encoding="utf-8")
         print(style.dim(f"report written to {args.out}"))
+    if getattr(args, "pr_body", None):
+        body = render_pr_body(root, outcome, bump_info, blame=blame)
+        args.pr_body.write_text(body, encoding="utf-8")
+        print(style.dim(f"PR body ({len(body):,} chars, GitHub-safe) "
+                        f"written to {args.pr_body}"))
     if getattr(args, "zulip_out", None):
         args.zulip_out.write_text(render_zulip(outcome, bump_info, blame),
                                   encoding="utf-8")

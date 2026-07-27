@@ -8,7 +8,8 @@ from churnbot.diagnostics import BuildOutput, Diagnostic
 from churnbot.edits import Edit
 from churnbot.fixers import Proposal
 from churnbot.repair import RepairOutcome, Round
-from churnbot.report import render_json, render_markdown, summary_line
+from churnbot.report import (GITHUB_BODY_LIMIT, PR_BODY_TARGET, render_json,
+                             render_markdown, render_pr_body, summary_line)
 
 
 class TestConfig(unittest.TestCase):
@@ -118,6 +119,10 @@ class TestReport(unittest.TestCase):
         self.assertIn("C.lean:9:0", md)          # out-of-scope diagnostics listed
         self.assertIn("never inserts `sorry`", md)  # disclosure footer
 
+    def test_pr_body_of_small_report_is_the_full_report(self):
+        self.assertEqual(render_pr_body(self.root, self.outcome),
+                         render_markdown(self.root, self.outcome))
+
     def test_json_is_valid_and_complete(self):
         payload = json.loads(render_json(self.root, self.outcome))
         self.assertFalse(payload["green"])
@@ -126,6 +131,72 @@ class TestReport(unittest.TestCase):
         self.assertEqual(len(payload["needs_human"]), 1)
         self.assertEqual(len(payload["other_diagnostics"]), 1)
         self.assertIn("A.lean", payload["diffs"])
+
+
+def make_huge_outcome(root: Path, n_files=40, n_diags=300) -> RepairOutcome:
+    """An outcome mimicking a mathlib-scale bump: tens of large diffs and
+    hundreds of remaining diagnostics — far beyond the 64K PR-body limit."""
+    snapshots = {}
+    edits = []
+    for i in range(n_files):
+        path = f"Big/File{i:03}.lean"
+        before = "".join(f"theorem t{j} : oldName{j} = oldName{j} := rfl\n"
+                         for j in range(120))
+        after = before.replace("oldName", "renamedToSomethingLonger")
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(after, encoding="utf-8")
+        snapshots[path] = before
+        edits.append(Edit(path, 1, 0, 7, "renamedToSomethingLonger",
+                          f"rename in {path}"))
+    diags = [Diagnostic("error", path=f"Big/File{i % n_files:03}.lean",
+                        line=i + 1, col=0, message="Type mismatch",
+                        body=[f"  very long goal state line {i} " + "x" * 200])
+             for i in range(n_diags)]
+    round1 = Round(number=1, build=BuildOutput(1, diags, ""))
+    round1.proposals = []
+    from churnbot.edits import ApplyResult
+    round1.apply_result = ApplyResult(applied=edits, rejected=[])
+    return RepairOutcome(rounds=[round1],
+                         final_build=BuildOutput(1, diags, ""),
+                         snapshots=snapshots, stop_reason="test")
+
+
+class TestPrBodyLimit(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_full_report_exceeds_limit_but_pr_body_never_does(self):
+        outcome = make_huge_outcome(self.root)
+        full = render_markdown(self.root, outcome)
+        self.assertGreater(len(full), GITHUB_BODY_LIMIT)   # the problem is real
+        body = render_pr_body(self.root, outcome)
+        self.assertLessEqual(len(body), PR_BODY_TARGET)
+        self.assertLess(len(body), GITHUB_BODY_LIMIT)
+        # degraded gracefully, not gutted: summary + omission markers remain
+        self.assertIn("### Summary", body)
+        self.assertIn("diff omitted for size", body)
+
+    def test_moderate_report_keeps_small_diffs_drops_large(self):
+        outcome = make_huge_outcome(self.root, n_files=12, n_diags=10)
+        body = render_pr_body(self.root, outcome)
+        self.assertLessEqual(len(body), PR_BODY_TARGET)
+        self.assertIn("```diff", body)                     # some diffs survive
+
+    def test_pathological_single_messages_are_capped(self):
+        outcome = make_huge_outcome(self.root, n_files=1, n_diags=3)
+        outcome.final_build.diagnostics[0].body = ["y" * 300_000]
+        body = render_pr_body(self.root, outcome)
+        self.assertLessEqual(len(body), PR_BODY_TARGET)
+
+    def test_hard_truncation_last_resort_still_bounded(self):
+        outcome = make_huge_outcome(self.root, n_files=2, n_diags=2)
+        # blow up a section the ladder can't cap: the stop reason
+        outcome.stop_reason = "z" * 200_000
+        body = render_pr_body(self.root, outcome)
+        self.assertLessEqual(len(body), PR_BODY_TARGET)
+        self.assertIn("truncated to fit", body)
 
 
 if __name__ == "__main__":

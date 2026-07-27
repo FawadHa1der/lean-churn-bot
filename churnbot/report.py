@@ -25,11 +25,21 @@ DISCLOSURE = (
 )
 
 
-def _diag_excerpt(diag: Diagnostic, max_lines: int = 12) -> str:
+# GitHub rejects PR bodies over 65536 characters; target below it to leave
+# headroom for anything the forge or templates append.
+GITHUB_BODY_LIMIT = 65536
+PR_BODY_TARGET = 60000
+
+
+def _diag_excerpt(diag: Diagnostic, max_lines: int = 12,
+                  max_chars: int = 2000) -> str:
     lines = diag.full_message.splitlines()
     if len(lines) > max_lines:
         lines = lines[:max_lines] + [f"… ({len(lines) - max_lines} more lines)"]
-    return "\n".join(lines)
+    text = "\n".join(lines)
+    if len(text) > max_chars:
+        text = text[:max_chars] + "… (truncated)"
+    return text
 
 
 def file_diffs(root: Path, outcome: RepairOutcome) -> dict[str, str]:
@@ -68,7 +78,13 @@ def _build_time_row(outcome: RepairOutcome) -> str | None:
 
 def render_markdown(root: Path, outcome: RepairOutcome,
                     bump_info: dict | None = None,
-                    blame=None) -> str:
+                    blame=None,
+                    diff_budget: int | None = None,
+                    max_human: int | None = None,
+                    max_other: int | None = None) -> str:
+    """Render the report. The three optional caps exist so `render_pr_body`
+    can degrade gracefully toward GitHub's body-size limit; the default
+    (uncapped) render is the full local report."""
     fixed_by_fixer = Counter()
     for r in outcome.rounds:
         if r.reverted:
@@ -130,34 +146,53 @@ def render_markdown(root: Path, outcome: RepairOutcome,
     diffs = file_diffs(root, outcome)
     if diffs:
         out.append("### What churnbot changed\n")
-        for path, diff in diffs.items():
+        included, omitted = _select_diffs(diffs, diff_budget)
+        for path, diff in included:
             out.append(f"<details><summary><code>{path}</code></summary>\n")
             out.append("```diff")
             out.append(diff.rstrip("\n"))
             out.append("```")
             out.append("</details>\n")
+        for path, diff in omitted:
+            n = sum(1 for line in diff.splitlines()
+                    if line[:1] in "+-" and line[:3] not in ("+++", "---"))
+            out.append(f"- `{path}` — diff omitted for size ({n} changed "
+                       "lines; see this PR's *Files changed* tab)")
+        if omitted:
+            out.append("")
 
     if outcome.unfixed:
         out.append("### ⚠️ Needs human attention\n")
         out.append("churnbot saw these and deliberately did not act:\n")
-        for p in outcome.unfixed:
+        shown = outcome.unfixed[:max_human] if max_human else outcome.unfixed
+        for p in shown:
             d = p.diagnostic
             out.append(f"- **`{d.location}`** — {p.skip_reason}")
             out.append("  ```")
             for line in _diag_excerpt(d).splitlines():
                 out.append(f"  {line}")
             out.append("  ```")
+        if len(shown) < len(outcome.unfixed):
+            out.append(f"- *…and {len(outcome.unfixed) - len(shown)} more — "
+                       "full list in the CI run summary, or locally via "
+                       "`churnbot repair --dry-run`.*")
         out.append("")
 
     if outcome.remaining_other:
         out.append("### Remaining diagnostics outside churnbot's scope\n")
-        for d in outcome.remaining_other:
+        shown_other = (outcome.remaining_other[:max_other] if max_other
+                       else outcome.remaining_other)
+        for d in shown_other:
             out.append(f"<details><summary><code>{d.location}</code> — "
                        f"{d.severity}</summary>\n")
             out.append("```")
             out.append(_diag_excerpt(d, max_lines=20))
             out.append("```")
             out.append("</details>\n")
+        if len(shown_other) < len(outcome.remaining_other):
+            out.append(f"- *…and "
+                       f"{len(outcome.remaining_other) - len(shown_other)} "
+                       "more diagnostics not shown.*\n")
 
     out.append("### Reproduce locally\n")
     out.append("```sh")
@@ -168,6 +203,50 @@ def render_markdown(root: Path, outcome: RepairOutcome,
     out.append("---")
     out.append(DISCLOSURE.format(version=__version__))
     return "\n".join(out) + "\n"
+
+
+def _select_diffs(diffs: dict, budget: int | None):
+    """(included, omitted) diff items under a total-character budget.
+    Smallest diffs first, so many small files beat one giant one."""
+    items = sorted(diffs.items(), key=lambda kv: len(kv[1]))
+    if budget is None:
+        return items, []
+    included, omitted, used = [], [], 0
+    for path, diff in items:
+        if used + len(diff) <= budget:
+            included.append((path, diff))
+            used += len(diff)
+        else:
+            omitted.append((path, diff))
+    return included, omitted
+
+
+def render_pr_body(root: Path, outcome: RepairOutcome,
+                   bump_info: dict | None = None, blame=None,
+                   limit: int = PR_BODY_TARGET) -> str:
+    """A report guaranteed to fit in a GitHub PR body (< 64K).
+
+    Degrades in stages — diffs shrink first (they are redundant with the
+    PR's own "Files changed" tab), then the diagnostic lists are capped —
+    and hard-truncates as a last resort, so the length guarantee is
+    unconditional.
+    """
+    ladder = (
+        dict(),
+        dict(diff_budget=30_000),
+        dict(diff_budget=0),
+        dict(diff_budget=0, max_human=20, max_other=20),
+        dict(diff_budget=0, max_human=5, max_other=5),
+    )
+    md = ""
+    for caps in ladder:
+        md = render_markdown(root, outcome, bump_info, blame=blame, **caps)
+        if len(md) <= limit:
+            return md
+    notice = ("\n\n---\n*Report truncated to fit GitHub's PR body limit — "
+              "the full report is in the CI run summary, or locally via "
+              "`churnbot repair --dry-run`.*\n")
+    return md[: limit - len(notice)] + notice
 
 
 def render_zulip(outcome: RepairOutcome, bump_info: dict | None = None,

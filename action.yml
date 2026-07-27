@@ -55,8 +55,11 @@ outputs:
     description: "'true' if the build was green after repair"
     value: ${{ steps.churnbot.outputs.green }}
   report-path:
-    description: "Path to the generated markdown report"
+    description: "Path to the full markdown report"
     value: ${{ steps.churnbot.outputs.report }}
+  pr-body-path:
+    description: "Path to the GitHub-safe (<64K) PR body version"
+    value: ${{ steps.churnbot.outputs.pr-body }}
 
 runs:
   using: "composite"
@@ -79,8 +82,10 @@ runs:
       run: |
         set -uo pipefail
         report="$RUNNER_TEMP/churnbot-report.md"
+        pr_body="$RUNNER_TEMP/churnbot-pr-body.md"
         args=(run --dependency "$CHURNBOT_DEPENDENCY" --mode "$CHURNBOT_MODE" \
-              --engine "$CHURNBOT_ENGINE" --out "$report" --no-color)
+              --engine "$CHURNBOT_ENGINE" --out "$report" \
+              --pr-body "$pr_body" --no-color)
         case "$CHURNBOT_CACHE_COMMAND" in
           auto) ;;
           none) args+=(--cache-command "") ;;
@@ -94,14 +99,15 @@ runs:
           exit "$status"
         fi
         echo "report=$report" >> "$GITHUB_OUTPUT"
+        echo "pr-body=$pr_body" >> "$GITHUB_OUTPUT"
         if [ "$status" -eq 0 ]; then
           echo "green=true" >> "$GITHUB_OUTPUT"
         else
           echo "green=false" >> "$GITHUB_OUTPUT"
         fi
-        # surface the full report on the Actions run page
+        # surface the FULL report on the Actions run page (1 MiB cap there)
         if [ -f "$report" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          head -c 1000000 "$report" >> "$GITHUB_STEP_SUMMARY"
         fi
       working-directory: ${{ github.action_path }}
 
@@ -115,7 +121,7 @@ runs:
         LABELS: ${{ inputs.labels }}
         DEPENDENCY: ${{ inputs.dependency }}
         GREEN: ${{ steps.churnbot.outputs.green }}
-        REPORT: ${{ steps.churnbot.outputs.report }}
+        REPORT: ${{ steps.churnbot.outputs.pr-body }}
       run: |
         set -euo pipefail
         cd "$GITHUB_WORKSPACE"
