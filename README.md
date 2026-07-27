@@ -5,9 +5,7 @@ mathlib or any other actively-developed Lake dependency.**
 
 Every Lean project that depends on mathlib pays a recurring tax: bump the
 dependency, watch the build break on renamed lemmas and stale `simp` sets,
-fix a hundred mechanical papercuts by hand. Mathlib's own tracking issue
-[#24212](https://github.com/leanprover-community/mathlib4/issues/24212) asks
-for tooling "to drive automatic tactic replacements"; downstream maintainers
+fix a hundred mechanical papercuts by hand. downstream maintainers
 ship LLM-generated deprecation chores by hand today. churnbot automates
 exactly — and *only* — the mechanical part:
 
@@ -398,17 +396,11 @@ today evaporates into maintainers' private mornings.
 
 ## Acceptance criteria
 
-Design choices mapped to observed Lean-community norms:
 
 1. **No AI-generated content** — PRs disclose churnbot authorship in the
    body; compliant with mathlib's AI contribution policy by construction
    (there is nothing generative to disclose).
-2. **Two-commit PRs** (bump, then repairs) so reviewers can see the
-   mechanical diff in isolation.
-3. **Zero dependencies, stdlib Python** — reviewable in one sitting;
-   the same choice queueboard and other community CI tooling made.
-4. **Apache-2.0**, matching mathlib.
-5. **Everything reproducible** — the demo and e2e suite run on any machine
+2. **Everything reproducible** — the demo and e2e suite run on any machine
    with elan in about a minute, no mathlib download, no network beyond the
    toolchain.
 
