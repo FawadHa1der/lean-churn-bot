@@ -344,14 +344,7 @@ unknown-simp-lemma = false        # per-fixer override
   `--engine oneshot` are the escape hatches — oneshot always works).
 * **Import churn (`bad import 'Mathlib.X'`) is detected and reported but not
   auto-fixed** — module moves carry no machine-readable forwarding address.
-* **Windows is untested.** Development and CI run on macOS/Linux; the
-  diagnostic-path parsing assumes POSIX-style paths. Lean CI in this
-  ecosystem is overwhelmingly Linux, but if you run churnbot on Windows,
-  reports (good or bad) are welcome.
-* **It has not yet been run against a real FLT-sized mathlib bump**; the
-  e2e suite is a faithful miniature, not the real ocean. If you try it on a
-  real project, open an issue with the report — that's the most valuable
-  contribution possible right now.
+* **Windows is untested.** 
 
 ## Q&A
 
