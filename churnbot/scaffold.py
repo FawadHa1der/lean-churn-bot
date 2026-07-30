@@ -20,6 +20,9 @@ blame = false              # bisect the culprit upstream commit when still red
 
 # [churnbot.fixers]        # per-fixer overrides on top of the mode
 # unknown-simp-lemma = false
+
+# [churnbot.module_renames] # fix `bad import` errors when upstream moves files
+# "Mathlib.Old.Place" = "Mathlib.New.Place"
 """
 
 WORKFLOW_TEMPLATE = """\

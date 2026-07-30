@@ -45,6 +45,7 @@ jobs:
       - run: python3 -m unittest tests.e2e.test_e2e -v
       - run: python3 -m unittest tests.e2e.test_e2e_v2 -v
       - run: python3 -m unittest tests.e2e.test_e2e_v3 -v
+      - run: python3 -m unittest tests.e2e.test_e2e_v4 -v
       - name: Full REPL acquisition path (clone → build → protocol)
         env:
           CHURNBOT_E2E_ACQUIRE: "1"

@@ -191,7 +191,8 @@ class TestDryRun(RepairLoopCase):
 class TestModes(RepairLoopCase):
     def test_conservative_mode_skips_simp_pruning(self):
         self.config.mode = "conservative"
-        self.assertEqual(self.config.enabled_fixers, ["deprecations"])
+        self.assertEqual(self.config.enabled_fixers,
+                         ["deprecations", "import-renames"])
 
     def test_standard_mode_includes_resqueeze_but_not_recovery(self):
         self.assertIn("resqueeze", self.config.enabled_fixers)
@@ -203,7 +204,8 @@ class TestModes(RepairLoopCase):
 
     def test_fixer_override_disables_within_mode(self):
         self.config.fixer_overrides = {"unknown-simp-lemma": False,
-                                       "resqueeze": False}
+                                       "resqueeze": False,
+                                       "import-renames": False}
         self.assertEqual(sorted(self.config.enabled_fixers),
                          ["deprecations", "unused-simp-args"])
 

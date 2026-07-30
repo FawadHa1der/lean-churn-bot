@@ -16,12 +16,16 @@ Example churnbot.toml, all keys optional:
 
 from __future__ import annotations
 
+import re
+
 try:
     import tomllib
 except ImportError:                       # Python < 3.11 (e.g. Apple's 3.9)
     from . import _minitoml as tomllib    # documented subset, tested
 from dataclasses import dataclass, field
 from pathlib import Path
+
+MODULE_NAME_RE = re.compile(r"^[A-Za-z_«][A-Za-z0-9_.«»]*$")
 
 from .fixers import ALL_FIXER_NAMES, MODES
 
@@ -48,6 +52,7 @@ class Config:
     repl_cache_dir: str | None = None  # None = ~/.cache/churnbot
     blame: bool = False                # bisect the culprit commit when red
     blame_max_builds: int = 16
+    module_renames: dict = field(default_factory=dict)  # old module -> new
 
     def validate(self) -> None:
         if self.mode not in MODES:
@@ -63,6 +68,12 @@ class Config:
                     f"available: {sorted(ALL_FIXER_NAMES)}")
         if self.max_rounds < 1:
             raise ConfigError("max_rounds must be at least 1")
+        for old, new in self.module_renames.items():
+            if not (isinstance(new, str) and MODULE_NAME_RE.match(old)
+                    and MODULE_NAME_RE.match(new)):
+                raise ConfigError(
+                    f"[churnbot.module_renames]: {old!r} = {new!r} does not "
+                    "look like a module rename (expected dotted module names)")
 
     @property
     def enabled_fixers(self) -> list[str]:
@@ -99,7 +110,7 @@ def load_config(root: Path) -> Config:
         "dependency", "mode", "max_rounds", "cache_command",
         "sync_toolchain", "exclude", "fixers", "build_args",
         "engine", "repl_git_url", "repl_cache_dir",
-        "blame", "blame_max_builds",
+        "blame", "blame_max_builds", "module_renames",
     }
     unknown = set(section) - known
     if unknown:
@@ -112,5 +123,6 @@ def load_config(root: Path) -> Config:
         if key in section:
             setattr(cfg, key, section[key])
     cfg.fixer_overrides = dict(section.get("fixers", {}))
+    cfg.module_renames = dict(section.get("module_renames", {}))
     cfg.validate()
     return cfg

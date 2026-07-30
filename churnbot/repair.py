@@ -98,7 +98,7 @@ def run_repair(root: Path, config: Config, lake: Lake,
     proposals and returns the set of edits the reviewer accepted; the rest
     are recorded as declined (interactive mode)."""
     progress = progress or ProgressReporter()
-    fixers = create_fixers(config.enabled_fixers, engine)
+    fixers = create_fixers(config.enabled_fixers, engine, config)
     rounds: list[Round] = []
     snapshots: dict[str, str] = {}
     excluded: dict[tuple, Proposal] = {}

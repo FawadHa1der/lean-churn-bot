@@ -170,15 +170,38 @@ exactly the kind of environment a rescue tool should survive.
   scaffolding; `--zulip-out`; the Action mirrors the report into
   `$GITHUB_STEP_SUMMARY`.
 
-## What v4 could add
+## v0.4: import renames, tactic recovery, upstream context
 
-* An `import-renames` map sourced from mathlib release notes, to fix
-  `bad import` errors.
-* Multi-line simp-list surgery via `Syntax`-level tooling written in Lean.
-* A candidate ladder beyond simp?/exact? (`rw?`, `fun_prop`, `aesop?`)
-  using REPL proof-state branching rather than whole-file probes.
-* Blame with a per-diagnostic predicate ("first commit at which *this*
-  error appears"), and blame-after-repair ("first commit churnbot cannot
-  recover from").
-* Pickled REPL environments (repl#95) to amortize header loading across
-  churnbot invocations, not just within one.
+* **import-renames** (`fixers/imports.py`): `bad import 'X'` rewritten from
+  the user's explicit `[churnbot.module_renames]` map. The compiler cannot
+  know where a module went, so this fixer acts only on user authority —
+  which is why it lives in *every* mode, including conservative: with no
+  mappings it never fires, and an unmapped move is skipped with the exact
+  config line to add. Cascaded bad-imports (files importing the broken
+  file) name modules that aren't in the map, skip harmlessly, and resolve
+  when the loop rebuilds.
+* **recover-exact, tactic position**: `exact <goneIdent>` as a whole
+  tactic is now recoverable alongside `:= <goneIdent>` term proofs — the
+  probe swaps the tactic for `exact?` and keeps the tactic form. Same
+  aggressive-mode gate, same flagging.
+* **Upstream changelog**: the bump records `git log --first-parent
+  --oneline old..new` from the dependency checkout (best-effort, capped at
+  50) and the report renders it as a collapsible Bump subsection — the
+  reviewer sees what the bump absorbs without leaving the PR.
+
+## Considered for v0.4 and rejected (bug-proneness over usefulness)
+
+* **Per-diagnostic blame** ("first commit where *this* error appears"):
+  line numbers and message details drift across upstream revisions, and an
+  earlier-breaking revision can mask the target diagnostic entirely —
+  confident misattribution would cost more trust than the feature earns.
+  Whole-build blame stays, with its predicate stated plainly.
+* **Auto-guessed import renames** (matching moved modules by filename or
+  contents): a wrong import rewrite that still compiles is exactly the
+  silent-semantic-drift failure churnbot promises not to have.
+* **Cross-invocation pickled REPL environments** (repl#95): staleness
+  invalidation against `.olean` state is a real bug farm; within-run env
+  sharing already captures most of the win.
+* **Lean-side multi-line simp surgery**: still the right v-next idea, but
+  it means shipping compiled Lean per toolchain — deferred until the
+  Python loop has real-world mileage.

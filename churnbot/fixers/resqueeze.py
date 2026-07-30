@@ -49,6 +49,8 @@ QUERY_OF = {"simp": "simp?", "simp_all": "simp_all?", "dsimp": "dsimp?",
             "simp_arith": "simp? +arith"}
 
 TERM_RHS_RE = re.compile(r":=\s*$")
+# a whole `exact <ident>` tactic occupying its own line (tactic position)
+EXACT_TACTIC_RE = re.compile(r"^\s*exact\s+$")
 
 
 def _read_lines(root: Path, rel_path: str) -> list[str] | None:
@@ -216,18 +218,28 @@ class RecoverExactFixer:
                                         "the unknown identifier")
         before = line_text[: diag.col]
         after = line_text[diag.col + len(token):]
-        if not TERM_RHS_RE.search(before) or after.strip():
+        is_term_rhs = TERM_RHS_RE.search(before) and not after.strip()
+        is_exact_tactic = EXACT_TACTIC_RE.match(before) and not after.strip()
+        if not (is_term_rhs or is_exact_tactic):
             return Proposal(
                 self.name, diag,
-                skip_reason="unknown identifier is not the entire "
-                            "right-hand side of a `:=` proof; library-search "
-                            "recovery only handles whole-term replacement")
+                skip_reason="unknown identifier is neither the entire "
+                            "right-hand side of a `:=` proof nor a whole "
+                            "`exact <name>` tactic; library-search recovery "
+                            "only handles whole-proof replacement")
 
         lines = _read_lines(root, diag.path)
         if lines is None:
             return Proposal(self.name, diag, skip_reason="could not read file")
-        probe_text = _substitute(lines, diag.line, diag.col,
-                                 diag.col + len(token), "by exact?")
+        if is_term_rhs:
+            span_start, span_end = diag.col, diag.col + len(token)
+            probe_repl = "by exact?"
+        else:  # tactic form: replace the whole `exact <token>` tactic
+            span_start = line_text.index("exact", 0, diag.col)
+            span_end = diag.col + len(token)
+            probe_repl = "exact?"
+        probe_text = _substitute(lines, diag.line, span_start, span_end,
+                                 probe_repl)
         try:
             probe = self.engine.probe(diag.path, probe_text)
         except EngineError as exc:
@@ -243,12 +255,15 @@ class RecoverExactFixer:
             return Proposal(self.name, diag,
                             skip_reason="library search (`exact?`) found no "
                                         "replacement proof")
-        term = suggestions[0][len("exact "):].strip()
+        if is_term_rhs:
+            replacement = suggestions[0][len("exact "):].strip()
+        else:
+            replacement = suggestions[0].strip()   # keep the tactic form
         edit = Edit(
-            path=diag.path, line=diag.line, col_start=diag.col,
-            col_end=diag.col + len(token), replacement=term,
-            description=f"`{token}` (deleted upstream) → `{term}` — proof "
-                        "term found by `exact?` library search; statement "
+            path=diag.path, line=diag.line, col_start=span_start,
+            col_end=span_end, replacement=replacement,
+            description=f"`{token}` (deleted upstream) → `{replacement}` — "
+                        "proof found by `exact?` library search; statement "
                         "unchanged, please review",
         )
         return Proposal(self.name, diag, edits=[edit])

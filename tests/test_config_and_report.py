@@ -44,7 +44,7 @@ unused-simp-args = true
         self.assertTrue(cfg.is_excluded("Wip/File.lean"))
         self.assertFalse(cfg.is_excluded("WipFile.lean"))
         self.assertEqual(sorted(cfg.enabled_fixers),
-                         ["deprecations", "unused-simp-args"])
+                         ["deprecations", "import-renames", "unused-simp-args"])
 
     def test_non_mathlib_dependency_has_no_default_cache(self):
         cfg = self.load('[churnbot]\ndependency = "batteries"\n')

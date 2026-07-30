@@ -6,7 +6,8 @@ from churnbot.diagnostics import Diagnostic
 from churnbot.fixers import FIXER_FACTORIES
 from churnbot.edits import apply_edits
 
-ALL_FIXERS = {name: factory(None) for name, factory in FIXER_FACTORIES.items()}
+ALL_FIXERS = {name: factory(None, None)
+              for name, factory in FIXER_FACTORIES.items()}
 
 
 def diag(sev, path, line, col, message, body=()):

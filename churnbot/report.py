@@ -66,14 +66,18 @@ def summary_line(outcome: RepairOutcome) -> str:
             f"{n_left} left for humans · {builds} build(s)")
 
 
+def _fmt_secs(s: float) -> str:
+    return f"{s:.1f}s" if s < 10 else f"{s:.0f}s"
+
+
 def _build_time_row(outcome: RepairOutcome) -> str | None:
     first = outcome.rounds[0].build.duration_s if outcome.rounds else 0.0
     final = outcome.final_build.duration_s
     if first <= 0 or final <= 0:
         return None
     delta = (final - first) / first * 100.0
-    return (f"| Build time (broken → final) | {first:.0f}s → {final:.0f}s "
-            f"({delta:+.0f}%) |")
+    return (f"| Build time (broken → final) | {_fmt_secs(first)} → "
+            f"{_fmt_secs(final)} ({delta:+.0f}%) |")
 
 
 def render_markdown(root: Path, outcome: RepairOutcome,
@@ -100,7 +104,18 @@ def render_markdown(root: Path, outcome: RepairOutcome,
     if bump_info:
         out.append("### Bump\n")
         for k, v in bump_info.items():
+            if k.startswith("_") or k in ("old_rev", "new_rev"):
+                continue                       # internal bookkeeping
             out.append(f"- **{k}:** {v}")
+        commits = bump_info.get("_commits") or []
+        if commits:
+            out.append("")
+            out.append(f"<details><summary>{len(commits)} upstream "
+                       "commit(s) in this bump</summary>\n")
+            out.append("```")
+            out.extend(commits)
+            out.append("```")
+            out.append("</details>")
         out.append("")
 
     out.append("### Summary\n")
@@ -130,8 +145,9 @@ def render_markdown(root: Path, outcome: RepairOutcome,
                        f"{blame.builds_used} extra builds)")
             out.append("")
             out.append("*This is the first commit at which the downstream "
-                       "build breaks — usually, but not necessarily, the one "
-                       "behind every remaining diagnostic.*")
+                       "build (in its pre-repair state) breaks — usually, "
+                       "but not necessarily, the one behind every remaining "
+                       "diagnostic.*")
         else:
             out.append(f"- blame could not run: {blame}")
         out.append("")

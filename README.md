@@ -50,7 +50,8 @@ Concretely:
 | `unused-simp-args` | `This simp argument is unused:` (the `linter.unusedSimpArgs` warning) | Remove that argument from the simp list | standard+ |
 | `unknown-simp-lemma` | `Unknown identifier` **inside a `simp only [...]` list** | Prune the vanished lemma (never in `rw` — that would change the proof) | standard+ |
 | `resqueeze` | `` `simp` made no progress `` / `unsolved goals` at a simp call | Ask the elaborator via `simp?` and splice in its own `Try this:` answer — the move a human makes when a squeezed simp set rots | standard+ |
-| `recover-exact` | `Unknown identifier` as the entire RHS of a `:=` term proof | `exact?` library search for a replacement proof; statement unchanged, term machine-found and flagged for review | aggressive only |
+| `import-renames` | `bad import 'X'` | Rewrite the import from your explicit `[churnbot.module_renames]` map — acts only on config you wrote, so it lives in every mode; unmapped moves are reported with the exact config line to add | all modes |
+| `recover-exact` | `Unknown identifier` as the entire RHS of a `:=` proof **or** a whole `exact <name>` tactic | `exact?` library search for a replacement proof; statement unchanged, term machine-found and flagged for review | aggressive only |
 
 Modes: `conservative` ⊂ `standard` (default) ⊂ `aggressive`.
 Individual fixers can be toggled in `churnbot.toml`.
@@ -307,7 +308,14 @@ exclude = ["Vendored/", "Wip.lean"]    # never touch these paths
 
 [churnbot.fixers]
 unknown-simp-lemma = false        # per-fixer override
+
+[churnbot.module_renames]         # fix `bad import` when upstream moves files
+"Mathlib.Old.Place" = "Mathlib.New.Place"
 ```
+
+Every bump PR also carries the **upstream changelog** — a collapsible list
+of the commits in the bumped range — so reviewers see *what* they're
+absorbing without leaving the PR.
 
 ## Limitations (honest ones)
 
@@ -342,8 +350,11 @@ unknown-simp-lemma = false        # per-fixer override
   toolchains the repl repo supports; brand-new nightlies may have no
   matching revision (the error says so; the patches directory and
   `--engine oneshot` are the escape hatches — oneshot always works).
-* **Import churn (`bad import 'Mathlib.X'`) is detected and reported but not
-  auto-fixed** — module moves carry no machine-readable forwarding address.
+* **Import churn (`bad import 'Mathlib.X'`) is fixed only from your explicit
+  `[churnbot.module_renames]` map** — module moves carry no machine-readable
+  forwarding address, so churnbot never guesses one; unmapped moves are
+  reported with the config line to add. (Mappings come from upstream release
+  notes once per bump and are shareable across an ecosystem.)
 * **Windows is untested.** 
 
 ## Q&A

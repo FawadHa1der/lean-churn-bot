@@ -60,15 +60,18 @@ def read_source_line(root: Path, diag: Diagnostic) -> str | None:
 from .deprecations import DeprecationFixer                      # noqa: E402
 from .simp_args import UnusedSimpArgFixer, UnknownSimpLemmaFixer  # noqa: E402
 from .resqueeze import RecoverExactFixer, ResqueezeFixer        # noqa: E402
+from .imports import ImportRenameFixer                          # noqa: E402
 
-# Factories: name -> callable(engine) -> Fixer. Order matters — for a
-# diagnostic several fixers apply to, earlier entries are tried first.
+# Factories: name -> callable(engine, config) -> Fixer. Order matters — for
+# a diagnostic several fixers apply to, earlier entries are tried first.
 FIXER_FACTORIES = {
-    "deprecations": lambda engine: DeprecationFixer(),
-    "unused-simp-args": lambda engine: UnusedSimpArgFixer(),
-    "unknown-simp-lemma": lambda engine: UnknownSimpLemmaFixer(),
-    "resqueeze": lambda engine: ResqueezeFixer(engine),
-    "recover-exact": lambda engine: RecoverExactFixer(engine),
+    "deprecations": lambda engine, config: DeprecationFixer(),
+    "unused-simp-args": lambda engine, config: UnusedSimpArgFixer(),
+    "unknown-simp-lemma": lambda engine, config: UnknownSimpLemmaFixer(),
+    "import-renames": lambda engine, config: ImportRenameFixer(
+        getattr(config, "module_renames", None)),
+    "resqueeze": lambda engine, config: ResqueezeFixer(engine),
+    "recover-exact": lambda engine, config: RecoverExactFixer(engine),
 }
 
 ALL_FIXER_NAMES = tuple(FIXER_FACTORIES)
@@ -76,20 +79,26 @@ ALL_FIXER_NAMES = tuple(FIXER_FACTORIES)
 # Fixers that need a suggestion engine to do anything.
 ENGINE_FIXERS = ("resqueeze", "recover-exact")
 
+# import-renames appears in every mode: it acts only on the explicit
+# [churnbot.module_renames] the user wrote, so it is as conservative as
+# configuration itself — with no mappings it never fires.
 MODES: dict[str, tuple[str, ...]] = {
-    # Only follow explicit `deprecated ... Use X instead` compiler guidance.
-    "conservative": ("deprecations",),
+    # Only follow explicit `deprecated ... Use X instead` compiler guidance
+    # (and explicit user-declared module renames).
+    "conservative": ("deprecations", "import-renames"),
     # + linter-endorsed simp-list maintenance and `simp?` re-squeezing —
     # still compiler-evidenced, still rebuild-verified.
-    "standard": ("deprecations", "unused-simp-args", "unknown-simp-lemma",
-                 "resqueeze"),
-    # + library-search recovery of deleted term proofs (`exact?`): the
-    # statement is unchanged and the build verifies the proof, but the
-    # proof term is machine-found, so this stays opt-in.
-    "aggressive": ("deprecations", "unused-simp-args", "unknown-simp-lemma",
-                   "resqueeze", "recover-exact"),
+    "standard": ("deprecations", "import-renames", "unused-simp-args",
+                 "unknown-simp-lemma", "resqueeze"),
+    # + library-search recovery of deleted proofs (`exact?`), in both
+    # `:= term` and `exact <ident>` tactic positions: the statement is
+    # unchanged and the build verifies the proof, but the proof term is
+    # machine-found, so this stays opt-in.
+    "aggressive": ("deprecations", "import-renames", "unused-simp-args",
+                   "unknown-simp-lemma", "resqueeze", "recover-exact"),
 }
 
 
-def create_fixers(names: list[str], engine=None) -> list[Fixer]:
-    return [FIXER_FACTORIES[n](engine) for n in ALL_FIXER_NAMES if n in names]
+def create_fixers(names: list[str], engine=None, config=None) -> list[Fixer]:
+    return [FIXER_FACTORIES[n](engine, config)
+            for n in ALL_FIXER_NAMES if n in names]

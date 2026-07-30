@@ -78,6 +78,25 @@ def set_manifest_rev(root: Path, dependency: str, rev: str) -> None:
     manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+def commit_log(root: Path, dependency: str, old: str, new: str,
+               cap: int = 50) -> list[str]:
+    """Oneline first-parent log of the bumped range, newest first, capped.
+    Returns [] when the package isn't a git checkout or git fails —
+    changelog display is best-effort and must never break a run."""
+    pkg_dir = root / ".lake" / "packages" / dependency
+    if not (pkg_dir / ".git").exists():
+        return []
+    try:
+        out = _git(pkg_dir, "log", "--first-parent", "--oneline",
+                   "--no-decorate", f"{old}..{new}")
+    except BlameError:
+        return []
+    lines = [line for line in out.splitlines() if line.strip()]
+    if len(lines) > cap:
+        lines = lines[:cap] + [f"… and {len(lines) - cap} more commits"]
+    return lines
+
+
 def commit_range(pkg_dir: Path, good: str, bad: str) -> list[str]:
     """Commits after `good` up to `bad`, oldest first (first-parent line)."""
     out = _git(pkg_dir, "rev-list", "--first-parent", "--reverse",

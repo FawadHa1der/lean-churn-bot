@@ -17,10 +17,11 @@ from pathlib import Path
 import difflib
 
 from . import __version__
-from .blame import BlameError, manifest_rev, run_blame
+from .blame import BlameError, commit_log, manifest_rev, run_blame
 from .config import Config, ConfigError, load_config
 from .diagnostics import BuildOutput
-from .edits import apply_edits_to_text, group_edits, read_text_exact
+from .edits import (apply_edits_to_text, group_edits, read_text_exact,
+                    write_text_exact)
 from .engine import OneshotEngine
 from .fixers import ENGINE_FIXERS
 from .lake import Lake, LakeError
@@ -217,6 +218,8 @@ def _do_bump(root: Path, cfg: Config, lake: Lake, style: Style,
         info["old_rev"], info["new_rev"] = old_rev, new_rev
         if old_rev != new_rev:
             info["revision"] = f"`{old_rev[:12]}` → `{new_rev[:12]}`"
+            info["_commits"] = commit_log(root, cfg.dependency,
+                                          old_rev, new_rev)
 
     if cfg.sync_toolchain:
         change = lake.sync_toolchain(cfg.dependency)
@@ -473,7 +476,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{style.bold('●')} still red — bisecting "
                   f"{cfg.dependency} to find the breaking commit …",
                   flush=True)
+            # Bisect against the PRISTINE pre-repair tree: the repaired tree
+            # may reference names that only exist late in the range, which
+            # would make early revisions fail artificially and blame point
+            # at the wrong commit. Restore the repairs afterwards.
+            repaired = {p: read_text_exact(root / p)
+                        for p in outcome.snapshots}
             try:
+                for p, content in outcome.snapshots.items():
+                    write_text_exact(root / p, content)
                 blame_result = run_blame(
                     root, lake, cfg.dependency,
                     bump_info["old_rev"], bump_info["new_rev"],
@@ -481,6 +492,9 @@ def main(argv: list[str] | None = None) -> int:
                     progress=lambda s: print(style.dim(f"  {s}"), flush=True))
             except BlameError as exc:
                 print(style.yellow(f"  blame could not run: {exc}"))
+            finally:
+                for p, content in repaired.items():
+                    write_text_exact(root / p, content)
 
         return _finish(root, outcome, bump_info, args, style,
                        blame=blame_result)
